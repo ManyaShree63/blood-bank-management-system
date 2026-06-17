@@ -1,0 +1,1290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Blood Bank Management System</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/sql-wasm.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ═══════════════════════════════════════════════════
+   DESIGN: Clinical-Luxury. Deep crimson + off-white.
+   DM Serif Display headlines, Outfit body, DM Mono code.
+   ═══════════════════════════════════════════════════ */
+:root {
+  --crimson:  #8B1A1A;
+  --red:      #C0392B;
+  --rose:     #E8D5D5;
+  --blood:    #4A0E0E;
+  --cream:    #FAF7F4;
+  --paper:    #F3EDE7;
+  --warm:     #EDE0D4;
+  --border:   #DDD0C8;
+  --muted:    #9A8880;
+  --text:     #2C1810;
+  --subtext:  #6B5248;
+  --surface:  #FFFFFF;
+  --green:    #1A6B3A;
+  --ltgreen:  #E8F5EE;
+  --amber:    #8B5E00;
+  --ltamber:  #FFF3DC;
+  --blue:     #1A4A8B;
+  --ltblue:   #E8EEFA;
+  --serif:    'DM Serif Display', Georgia, serif;
+  --sans:     'Outfit', sans-serif;
+  --mono:     'DM Mono', monospace;
+  --r:        10px;
+  --r-lg:     16px;
+  --shadow:   0 2px 12px rgba(44,24,16,.08);
+  --shadow-md:0 8px 32px rgba(44,24,16,.12);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--sans);background:var(--cream);color:var(--text);min-height:100vh;overflow-x:hidden}
+
+/* ── LOADING SCREEN ── */
+#boot{position:fixed;inset:0;background:var(--blood);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;transition:opacity .6s}
+#boot.done{opacity:0;pointer-events:none}
+.boot-drop{font-family:var(--serif);font-size:72px;color:#fff;line-height:1;margin-bottom:8px;animation:drip 1s ease-in-out infinite alternate}
+@keyframes drip{from{transform:scaleY(1)}to{transform:scaleY(1.08)}}
+.boot-label{font-family:var(--sans);font-weight:300;letter-spacing:6px;text-transform:uppercase;color:rgba(255,255,255,.5);font-size:12px;margin-bottom:32px}
+.boot-bar{width:220px;height:2px;background:rgba(255,255,255,.15);border-radius:1px;overflow:hidden}
+.boot-fill{height:100%;background:rgba(255,255,255,.7);width:0;transition:width .1s;border-radius:1px}
+.boot-status{font-family:var(--mono);font-size:11px;color:rgba(255,255,255,.35);margin-top:12px;min-height:16px}
+
+/* ── LAYOUT ── */
+.shell{display:grid;grid-template-columns:260px 1fr;min-height:100vh}
+
+/* ── SIDEBAR ── */
+aside{background:var(--blood);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow:hidden}
+.brand{padding:28px 24px 20px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-icon{font-size:28px;line-height:1;margin-bottom:6px}
+.brand-name{font-family:var(--serif);font-size:20px;color:#fff;line-height:1.2}
+.brand-sub{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.35);margin-top:4px}
+nav{flex:1;padding:16px 12px;overflow-y:auto}
+.nav-section{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:rgba(255,255,255,.25);padding:12px 12px 6px;margin-top:4px}
+.nav-btn{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:none;background:none;color:rgba(255,255,255,.55);font-family:var(--sans);font-size:13.5px;font-weight:500;cursor:pointer;border-radius:8px;transition:all .15s;text-align:left;margin-bottom:1px}
+.nav-btn:hover{background:rgba(255,255,255,.08);color:rgba(255,255,255,.9)}
+.nav-btn.active{background:rgba(255,255,255,.14);color:#fff}
+.nav-btn .ni{font-size:16px;width:20px;flex-shrink:0;opacity:.8}
+.nav-count{margin-left:auto;background:var(--crimson);color:#fff;font-size:10px;font-family:var(--mono);padding:2px 7px;border-radius:99px;font-weight:500}
+.sidebar-footer{padding:16px;border-top:1px solid rgba(255,255,255,.08)}
+.db-status{display:flex;align-items:center;gap:8px;font-size:11px;color:rgba(255,255,255,.4);font-family:var(--mono)}
+.db-dot{width:6px;height:6px;border-radius:50%;background:#4CAF50;box-shadow:0 0 6px #4CAF50;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── MAIN ── */
+main{display:flex;flex-direction:column;overflow:hidden}
+.topbar{padding:20px 32px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:16px;position:sticky;top:0;z-index:10}
+.topbar-left h1{font-family:var(--serif);font-size:26px;color:var(--blood);line-height:1}
+.topbar-left p{font-size:12px;color:var(--muted);margin-top:3px}
+.topbar-right{display:flex;gap:10px;align-items:center}
+
+/* ── CONTENT ── */
+.content{padding:28px 32px;flex:1;overflow-y:auto;max-height:calc(100vh - 73px)}
+
+/* ── BUTTONS ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;font-family:var(--sans);font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+.btn-primary{background:var(--crimson);color:#fff}
+.btn-primary:hover{background:var(--blood)}
+.btn-ghost{background:transparent;color:var(--subtext);border:1px solid var(--border)}
+.btn-ghost:hover{background:var(--paper);border-color:var(--muted)}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:6px}
+.btn-danger{background:var(--rose);color:var(--crimson);border:1px solid #E8BFBF}
+.btn-danger:hover{background:#F5D0D0}
+.btn-success{background:var(--ltgreen);color:var(--green)}
+
+/* ── STAT CARDS ── */
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px;margin-bottom:28px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:20px;position:relative;overflow:hidden;box-shadow:var(--shadow)}
+.stat::before{content:'';position:absolute;top:-20px;right:-20px;width:80px;height:80px;border-radius:50%;opacity:.06}
+.stat.s-red::before{background:var(--crimson)}
+.stat.s-green::before{background:var(--green)}
+.stat.s-blue::before{background:var(--blue)}
+.stat.s-amber::before{background:var(--amber)}
+.stat-label{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:10px}
+.stat-val{font-family:var(--serif);font-size:40px;line-height:1;color:var(--blood)}
+.stat.s-green .stat-val{color:var(--green)}
+.stat.s-blue  .stat-val{color:var(--blue)}
+.stat.s-amber .stat-val{color:var(--amber)}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:6px}
+
+/* ── CARD ── */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);overflow:hidden;box-shadow:var(--shadow);margin-bottom:20px}
+.card-head{padding:16px 22px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px}
+.card-head h3{font-family:var(--serif);font-size:18px;color:var(--blood)}
+.card-head-right{display:flex;gap:8px;align-items:center}
+.card-body{padding:22px}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{padding:10px 16px;text-align:left;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted);background:var(--paper);border-bottom:2px solid var(--border);white-space:nowrap}
+td{padding:13px 16px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text)}
+tr:last-child td{border-bottom:none}
+tbody tr{transition:background .1s}
+tbody tr:hover td{background:var(--cream)}
+
+/* ── BADGES ── */
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.3px;white-space:nowrap}
+.bg-green{background:var(--ltgreen);color:var(--green)}
+.bg-red{background:#FDECEA;color:var(--crimson)}
+.bg-amber{background:var(--ltamber);color:var(--amber)}
+.bg-blue{background:var(--ltblue);color:var(--blue)}
+.bg-gray{background:var(--paper);color:var(--muted)}
+.bg-rose{background:var(--rose);color:var(--crimson)}
+
+/* blood type pill */
+.bt{display:inline-block;padding:3px 10px;border-radius:6px;font-family:var(--mono);font-size:12px;font-weight:500;background:var(--rose);color:var(--blood);border:1px solid #E8BFBF}
+
+/* priority */
+.pc{color:var(--crimson);font-weight:700}.pu{color:var(--amber);font-weight:600}.pn{color:var(--blue)}.pl{color:var(--muted)}
+
+/* ── MODAL ── */
+.overlay{position:fixed;inset:0;background:rgba(44,24,16,.45);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s}
+.overlay.open{opacity:1;pointer-events:all}
+.modal{background:var(--surface);border-radius:var(--r-lg);padding:32px;width:100%;max-width:540px;max-height:88vh;overflow-y:auto;box-shadow:0 24px 64px rgba(44,24,16,.25);transform:translateY(12px);transition:transform .2s}
+.overlay.open .modal{transform:translateY(0)}
+.modal-head{display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px}
+.modal-head h3{font-family:var(--serif);font-size:22px;color:var(--blood)}
+.modal-close{background:none;border:none;cursor:pointer;font-size:20px;color:var(--muted);padding:2px;line-height:1}
+.modal-close:hover{color:var(--text)}
+
+/* ── FORM ── */
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.fgrid .full{grid-column:1/-1}
+.fg{display:flex;flex-direction:column;gap:5px}
+label{font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--muted)}
+input,select,textarea{padding:10px 13px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--sans);color:var(--text);background:var(--cream);outline:none;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--crimson);box-shadow:0 0 0 3px rgba(139,26,26,.1);background:#fff}
+.form-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
+
+/* ── TOAST ── */
+#toast{position:fixed;bottom:28px;right:28px;z-index:999;padding:13px 20px;border-radius:10px;font-size:13px;font-weight:600;background:var(--blood);color:#fff;box-shadow:0 8px 32px rgba(44,24,16,.3);transform:translateY(60px) scale(.95);opacity:0;transition:all .25s;max-width:320px;font-family:var(--sans)}
+#toast.show{transform:translateY(0) scale(1);opacity:1}
+#toast.ok{border-left:4px solid #4CAF50}
+#toast.err{border-left:4px solid var(--red)}
+
+/* ── MISC ── */
+.loading-state{display:flex;align-items:center;justify-content:center;gap:12px;padding:60px;color:var(--muted);font-size:14px}
+.spinner{width:22px;height:22px;border:2px solid var(--border);border-top-color:var(--crimson);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{text-align:center;padding:48px 20px;color:var(--muted)}
+.empty-icon{font-size:36px;margin-bottom:10px;opacity:.5}
+.api-tag{font-family:var(--mono);font-size:10px;padding:2px 8px;border-radius:4px;background:var(--paper);color:var(--muted);border:1px solid var(--border);vertical-align:middle;margin-left:8px}
+.inv-bar{height:6px;background:var(--paper);border-radius:3px;overflow:hidden;margin-top:5px;width:100px}
+.inv-fill{height:100%;border-radius:3px}
+.search-input{padding:8px 14px;border:1.5px solid var(--border);border-radius:8px;font-size:13px;font-family:var(--sans);color:var(--text);background:var(--cream);outline:none;width:220px}
+.search-input:focus{border-color:var(--crimson)}
+.divider{height:1px;background:var(--border);margin:4px 0}
+select option{background:#fff}
+
+/* ── REPORT GRID ── */
+.report-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+
+/* ── INLINE EDIT ── */
+.inline-num{width:68px;padding:4px 8px;font-size:12px;font-family:var(--mono);text-align:center}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+</style>
+</head>
+<body>
+
+<!-- BOOT SCREEN -->
+<div id="boot">
+  <div class="boot-drop">🩸</div>
+  <div class="boot-label">Blood Bank Management System</div>
+  <div class="boot-bar"><div class="boot-fill" id="boot-fill"></div></div>
+  <div class="boot-status" id="boot-status">Initialising database engine...</div>
+</div>
+
+<!-- APP SHELL -->
+<div class="shell" id="app" style="display:none">
+
+  <!-- SIDEBAR -->
+  <aside>
+    <div class="brand">
+      <div class="brand-icon">🩸</div>
+      <div class="brand-name">Blood Bank</div>
+      <div class="brand-sub">Management System</div>
+    </div>
+    <nav>
+      <div class="nav-section">Overview</div>
+      <button class="nav-btn active" onclick="go('dashboard')" id="nb-dashboard"><span class="ni">◈</span> Dashboard</button>
+      <div class="nav-section">Core Modules</div>
+      <button class="nav-btn" onclick="go('donors')"    id="nb-donors">   <span class="ni">♥</span> Donors    <span class="nav-count" id="nc-donors">0</span></button>
+      <button class="nav-btn" onclick="go('donations')" id="nb-donations"><span class="ni">⊕</span> Donations <span class="nav-count" id="nc-donations">0</span></button>
+      <button class="nav-btn" onclick="go('inventory')" id="nb-inventory"><span class="ni">◉</span> Inventory</button>
+      <button class="nav-section" style="cursor:default">Hospitals</div>
+      <button class="nav-btn" onclick="go('hospitals')" id="nb-hospitals"><span class="ni">✚</span> Hospitals <span class="nav-count" id="nc-hospitals">0</span></button>
+      <button class="nav-btn" onclick="go('patients')"  id="nb-patients"> <span class="ni">⊞</span> Patients  <span class="nav-count" id="nc-patients">0</span></button>
+      <button class="nav-btn" onclick="go('requests')"  id="nb-requests"> <span class="ni">◎</span> Requests  <span class="nav-count" id="nc-requests">0</span></button>
+      <button class="nav-btn" onclick="go('transfers')" id="nb-transfers"><span class="ni">⇄</span> Transfers</button>
+      <div class="divider"></div>
+      <button class="nav-btn" onclick="go('reports')"   id="nb-reports">  <span class="ni">▦</span> Reports</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="db-status"><div class="db-dot"></div><span id="db-info">Loading...</span></div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main>
+    <div class="topbar">
+      <div class="topbar-left">
+        <h1 id="pg-title">Dashboard</h1>
+        <p id="pg-sub">Loading...</p>
+      </div>
+      <div class="topbar-right" id="topbar-actions"></div>
+    </div>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="overlay" id="overlay" onclick="overlayClick(event)">
+  <div class="modal" id="modal"></div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════════════
+// BACKEND — SQLite in-browser (sql.js). All DB logic lives here.
+// ══════════════════════════════════════════════════════════════════════
+
+let DB = null; // the sql.js Database instance
+
+const SCHEMA = `
+PRAGMA foreign_keys = ON;
+
+CREATE TABLE IF NOT EXISTS Blood_Type (
+  blood_type_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  blood_group TEXT NOT NULL,
+  rh_factor TEXT NOT NULL,
+  description TEXT
+);
+CREATE TABLE IF NOT EXISTS Donor (
+  donor_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  date_of_birth TEXT NOT NULL,
+  gender TEXT NOT NULL,
+  phone TEXT NOT NULL UNIQUE,
+  email TEXT UNIQUE,
+  address TEXT,
+  blood_type_id INTEGER NOT NULL,
+  registration_date TEXT DEFAULT (date('now')),
+  is_active INTEGER DEFAULT 1,
+  FOREIGN KEY (blood_type_id) REFERENCES Blood_Type(blood_type_id)
+);
+CREATE TABLE IF NOT EXISTS Donor_Health_Profile (
+  profile_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  donor_id INTEGER NOT NULL UNIQUE,
+  weight_kg REAL,
+  hemoglobin REAL,
+  blood_pressure TEXT,
+  last_checkup TEXT,
+  medical_notes TEXT,
+  is_eligible INTEGER DEFAULT 1,
+  FOREIGN KEY (donor_id) REFERENCES Donor(donor_id)
+);
+CREATE TABLE IF NOT EXISTS Blood_Inventory (
+  inventory_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  blood_type_id INTEGER NOT NULL,
+  units_available INTEGER NOT NULL DEFAULT 0,
+  units_reserved INTEGER NOT NULL DEFAULT 0,
+  expiry_date TEXT NOT NULL,
+  storage_location TEXT,
+  FOREIGN KEY (blood_type_id) REFERENCES Blood_Type(blood_type_id)
+);
+CREATE TABLE IF NOT EXISTS Donation (
+  donation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  donor_id INTEGER NOT NULL,
+  blood_type_id INTEGER NOT NULL,
+  donation_date TEXT NOT NULL,
+  units_donated REAL NOT NULL DEFAULT 1.0,
+  donation_center TEXT,
+  nurse_name TEXT,
+  status TEXT DEFAULT 'Collected',
+  notes TEXT,
+  FOREIGN KEY (donor_id) REFERENCES Donor(donor_id),
+  FOREIGN KEY (blood_type_id) REFERENCES Blood_Type(blood_type_id)
+);
+CREATE TABLE IF NOT EXISTS Hospital (
+  hospital_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  hospital_name TEXT NOT NULL,
+  address TEXT,
+  city TEXT,
+  contact_person TEXT,
+  phone TEXT NOT NULL UNIQUE,
+  email TEXT,
+  license_number TEXT UNIQUE
+);
+CREATE TABLE IF NOT EXISTS Patient (
+  patient_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  hospital_id INTEGER NOT NULL,
+  first_name TEXT NOT NULL,
+  last_name TEXT NOT NULL,
+  date_of_birth TEXT,
+  gender TEXT,
+  blood_type_id INTEGER NOT NULL,
+  admitted_on TEXT,
+  diagnosis TEXT,
+  FOREIGN KEY (hospital_id) REFERENCES Hospital(hospital_id),
+  FOREIGN KEY (blood_type_id) REFERENCES Blood_Type(blood_type_id)
+);
+CREATE TABLE IF NOT EXISTS Blood_Request (
+  request_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  hospital_id INTEGER NOT NULL,
+  patient_id INTEGER,
+  blood_type_id INTEGER NOT NULL,
+  units_requested REAL NOT NULL,
+  request_date TEXT NOT NULL,
+  required_by TEXT,
+  priority TEXT DEFAULT 'Normal',
+  status TEXT DEFAULT 'Pending',
+  approved_by TEXT,
+  FOREIGN KEY (hospital_id) REFERENCES Hospital(hospital_id),
+  FOREIGN KEY (patient_id) REFERENCES Patient(patient_id),
+  FOREIGN KEY (blood_type_id) REFERENCES Blood_Type(blood_type_id)
+);
+CREATE TABLE IF NOT EXISTS Blood_Transfer (
+  transfer_id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id INTEGER NOT NULL,
+  donation_id INTEGER NOT NULL,
+  inventory_id INTEGER NOT NULL,
+  units_transferred REAL NOT NULL,
+  transfer_date TEXT NOT NULL,
+  transferred_by TEXT,
+  FOREIGN KEY (request_id) REFERENCES Blood_Request(request_id),
+  FOREIGN KEY (donation_id) REFERENCES Donation(donation_id),
+  FOREIGN KEY (inventory_id) REFERENCES Blood_Inventory(inventory_id)
+);
+`;
+
+const SEED = `
+INSERT OR IGNORE INTO Blood_Type VALUES
+(1,'A','+','A Positive – donate to A+, AB+'),(2,'A','-','A Negative – donate to A+, A-, AB+, AB-'),
+(3,'B','+','B Positive – donate to B+, AB+'),(4,'B','-','B Negative – donate to B+, B-, AB+, AB-'),
+(5,'AB','+','AB Positive – Universal Recipient'),(6,'AB','-','AB Negative – donate to AB+, AB-'),
+(7,'O','+','O Positive – Most Common'),(8,'O','-','O Negative – Universal Donor');
+
+INSERT OR IGNORE INTO Donor VALUES
+(1,'Arjun','Sharma','1990-04-15','M','9810001111','arjun@email.com','Delhi',7,'2024-01-01',1),
+(2,'Priya','Patel','1995-07-22','F','9820002222','priya@email.com','Mumbai',1,'2024-01-05',1),
+(3,'Rahul','Verma','1988-11-03','M','9830003333','rahul@email.com','Bangalore',3,'2024-01-10',1),
+(4,'Sneha','Mehta','1993-02-18','F','9840004444','sneha@email.com','Chennai',8,'2024-01-12',1),
+(5,'Vikram','Singh','1985-09-30','M','9850005555','vikram@email.com','Kolkata',5,'2024-01-15',1),
+(6,'Anita','Gupta','1998-06-12','F','9860006666','anita@email.com','Hyderabad',2,'2024-01-18',1),
+(7,'Rohan','Das','1992-03-25','M','9870007777','rohan@email.com','Pune',4,'2024-01-20',1),
+(8,'Kavita','Nair','1991-12-08','F','9880008888','kavita@email.com','Jaipur',6,'2024-01-22',1);
+
+INSERT OR IGNORE INTO Donor_Health_Profile VALUES
+(1,1,72.5,14.2,'120/80','2024-01-10',NULL,1),(2,2,58.0,13.8,'115/75','2024-02-14',NULL,1),
+(3,3,80.0,15.1,'125/82','2024-01-28',NULL,1),(4,4,55.0,12.1,'110/70','2024-03-05','Low hemoglobin',0),
+(5,5,85.0,14.8,'130/85','2024-02-20',NULL,1),(6,6,62.0,13.5,'118/78','2024-01-15',NULL,1),
+(7,7,75.0,11.8,'122/80','2024-03-10','Under observation',0),(8,8,60.5,14.0,'119/76','2024-02-28',NULL,1);
+
+INSERT OR IGNORE INTO Blood_Inventory VALUES
+(1,1,25,5,'2024-09-30','Unit-A Shelf-1'),(2,2,10,2,'2024-10-15','Unit-A Shelf-2'),
+(3,3,18,4,'2024-09-25','Unit-B Shelf-1'),(4,4,6,1,'2024-10-10','Unit-B Shelf-2'),
+(5,5,30,8,'2024-10-20','Unit-C Shelf-1'),(6,6,4,0,'2024-09-28','Unit-C Shelf-2'),
+(7,7,40,10,'2024-10-25','Unit-D Shelf-1'),(8,8,15,3,'2024-10-05','Unit-D Shelf-2');
+
+INSERT OR IGNORE INTO Donation VALUES
+(1,1,7,'2024-01-15',1.0,'City Blood Bank','Nurse Priya','Approved',NULL),
+(2,2,1,'2024-01-20',1.0,'Red Cross Center','Nurse Anita','Approved',NULL),
+(3,3,3,'2024-02-05',1.0,'City Blood Bank','Nurse Priya','Approved',NULL),
+(4,5,5,'2024-02-18',1.0,'Hospital Camp','Nurse Kavita','Approved',NULL),
+(5,6,2,'2024-03-01',1.0,'Red Cross Center','Nurse Anita','Approved',NULL),
+(6,8,6,'2024-03-12',1.0,'City Blood Bank','Nurse Priya','Approved',NULL),
+(7,1,7,'2024-04-10',1.0,'City Blood Bank','Nurse Reema','Approved',NULL),
+(8,2,1,'2024-04-22',1.0,'Mobile Camp','Nurse Anita','Tested',NULL),
+(9,3,3,'2024-05-03',1.0,'City Blood Bank','Nurse Priya','Collected',NULL),
+(10,4,8,'2024-05-15',1.0,'Red Cross Center','Nurse Kavita','Rejected',NULL);
+
+INSERT OR IGNORE INTO Hospital VALUES
+(1,'AIIMS Delhi','Ansari Nagar','Delhi','Dr. Kapoor','01112345678','aiims@gov.in','DL-H-001'),
+(2,'Apollo Hospital','Jubilee Hills','Hyderabad','Dr. Rao','04023456789','apollo@hyd.in','HY-H-002'),
+(3,'Fortis Healthcare','Bannerghatta Rd','Bangalore','Dr. Menon','08034567890','fortis@blr.in','KA-H-003'),
+(4,'Lilavati Hospital','Bandra West','Mumbai','Dr. Shah','02245678901','lilavati@mum.in','MH-H-004');
+
+INSERT OR IGNORE INTO Patient VALUES
+(1,1,'Mohan','Kumar','1970-05-10','M',7,'2024-05-01','Hip Replacement Surgery'),
+(2,2,'Sunita','Reddy','1985-09-22','F',3,'2024-05-03','Severe Anaemia'),
+(3,3,'Arun','Joshi','1960-12-15','M',1,'2024-05-05','Cardiac Surgery'),
+(4,4,'Deepa','Pillai','1990-03-30','F',5,'2024-05-06','Accident – Blood Loss'),
+(5,1,'Sanjay','Chopra','1955-07-18','M',8,'2024-05-08','Cancer Chemotherapy');
+
+INSERT OR IGNORE INTO Blood_Request VALUES
+(1,1,1,7,2.0,'2024-05-01','2024-05-03','Urgent','Fulfilled','Dr. Singh'),
+(2,2,2,3,1.0,'2024-05-03','2024-05-05','Normal','Fulfilled','Dr. Rao'),
+(3,3,3,1,3.0,'2024-05-05','2024-05-06','Critical','Approved','Dr. Menon'),
+(4,4,4,5,2.0,'2024-05-06','2024-05-07','Critical','Fulfilled','Dr. Shah'),
+(5,1,5,8,1.0,'2024-05-08','2024-05-10','Normal','Pending',NULL),
+(6,2,NULL,2,5.0,'2024-05-09','2024-05-20','Low','Pending',NULL);
+
+INSERT OR IGNORE INTO Blood_Transfer VALUES
+(1,1,1,7,1.0,'2024-05-02','Lab Tech Ravi'),
+(2,1,7,7,1.0,'2024-05-02','Lab Tech Ravi'),
+(3,2,3,3,1.0,'2024-05-04','Lab Tech Sunil'),
+(4,4,4,5,2.0,'2024-05-07','Lab Tech Ravi');
+`;
+
+// ── DB helper functions (backend layer) ───────────────────────────────────────
+function dbQuery(sql, params = []) {
+  try {
+    const res = DB.exec(sql, params);
+    if (!res.length) return [];
+    const { columns, values } = res[0];
+    return values.map(row => Object.fromEntries(columns.map((c, i) => [c, row[i]])));
+  } catch(e) { throw new Error('DB Error: ' + e.message); }
+}
+
+function dbRun(sql, params = []) {
+  DB.run(sql, params);
+  const r = DB.exec('SELECT last_insert_rowid() as id');
+  return r.length ? r[0].values[0][0] : null;
+}
+
+function lastId() {
+  const r = DB.exec('SELECT last_insert_rowid() as id');
+  return r.length ? r[0].values[0][0] : null;
+}
+
+// ── Backend API (mirrors REST endpoints) ──────────────────────────────────────
+const API = {
+  // STATS
+  stats() {
+    return {
+      donors:    dbQuery('SELECT COUNT(*) c FROM Donor')[0].c,
+      donations: dbQuery('SELECT COUNT(*) c FROM Donation WHERE status="Approved"')[0].c,
+      hospitals: dbQuery('SELECT COUNT(*) c FROM Hospital')[0].c,
+      patients:  dbQuery('SELECT COUNT(*) c FROM Patient')[0].c,
+      pending:   dbQuery('SELECT COUNT(*) c FROM Blood_Request WHERE status="Pending"')[0].c,
+      critical:  dbQuery('SELECT COUNT(*) c FROM Blood_Request WHERE priority="Critical" AND status NOT IN ("Fulfilled","Cancelled")')[0].c,
+      inventory: dbQuery('SELECT COALESCE(SUM(units_available),0) c FROM Blood_Inventory')[0].c,
+      requests:  dbQuery('SELECT COUNT(*) c FROM Blood_Request')[0].c,
+    };
+  },
+
+  // BLOOD TYPES
+  bloodTypes() {
+    return dbQuery('SELECT *, blood_group||rh_factor AS label FROM Blood_Type ORDER BY blood_group, rh_factor');
+  },
+
+  // DONORS
+  getDonors() {
+    return dbQuery(`SELECT d.*, bt.blood_group||bt.rh_factor AS blood_type,
+      hp.is_eligible, hp.hemoglobin, hp.weight_kg
+      FROM Donor d
+      JOIN Blood_Type bt ON d.blood_type_id=bt.blood_type_id
+      LEFT JOIN Donor_Health_Profile hp ON d.donor_id=hp.donor_id
+      ORDER BY d.donor_id DESC`);
+  },
+  getDonor(id) {
+    const donor = dbQuery(`SELECT d.*, bt.blood_group||bt.rh_factor AS blood_type
+      FROM Donor d JOIN Blood_Type bt ON d.blood_type_id=bt.blood_type_id
+      WHERE d.donor_id=?`, [id]);
+    const hp = dbQuery('SELECT * FROM Donor_Health_Profile WHERE donor_id=?', [id]);
+    const donations = dbQuery(`SELECT dn.*, bt.blood_group||bt.rh_factor AS blood_type
+      FROM Donation dn JOIN Blood_Type bt ON dn.blood_type_id=bt.blood_type_id
+      WHERE dn.donor_id=? ORDER BY donation_date DESC`, [id]);
+    return donor.length ? { ...donor[0], health: hp[0]||null, donations } : null;
+  },
+  addDonor(d) {
+    if (!d.first_name||!d.last_name||!d.phone||!d.blood_type_id) throw new Error('Missing required fields');
+    dbRun(`INSERT INTO Donor (first_name,last_name,date_of_birth,gender,phone,email,address,blood_type_id)
+      VALUES (?,?,?,?,?,?,?,?)`, [d.first_name,d.last_name,d.date_of_birth||'',d.gender||'M',d.phone,d.email||null,d.address||null,d.blood_type_id]);
+    return lastId();
+  },
+  updateDonor(id, d) {
+    dbRun(`UPDATE Donor SET first_name=?,last_name=?,phone=?,email=?,address=?,blood_type_id=?,is_active=? WHERE donor_id=?`,
+      [d.first_name,d.last_name,d.phone,d.email||null,d.address||null,d.blood_type_id,d.is_active??1,id]);
+  },
+  deleteDonor(id) {
+    const cnt = dbQuery('SELECT COUNT(*) c FROM Donation WHERE donor_id=?',[id])[0].c;
+    if (cnt > 0) throw new Error('Cannot delete donor with donation history');
+    dbRun('DELETE FROM Donor WHERE donor_id=?',[id]);
+  },
+
+  // DONATIONS
+  getDonations() {
+    return dbQuery(`SELECT dn.*, d.first_name||' '||d.last_name AS donor_name,
+      bt.blood_group||bt.rh_factor AS blood_type
+      FROM Donation dn
+      JOIN Donor d ON dn.donor_id=d.donor_id
+      JOIN Blood_Type bt ON dn.blood_type_id=bt.blood_type_id
+      ORDER BY dn.donation_date DESC`);
+  },
+  addDonation(d) {
+    if (!d.donor_id||!d.blood_type_id||!d.donation_date) throw new Error('Missing required fields');
+    dbRun(`INSERT INTO Donation (donor_id,blood_type_id,donation_date,units_donated,donation_center,nurse_name,status)
+      VALUES (?,?,?,?,?,?,'Collected')`,
+      [d.donor_id,d.blood_type_id,d.donation_date,d.units_donated||1.0,d.donation_center||null,d.nurse_name||null]);
+    return lastId();
+  },
+  updateDonationStatus(id, status) {
+    const valid = ['Collected','Tested','Approved','Rejected','Used'];
+    if (!valid.includes(status)) throw new Error('Invalid status');
+    dbRun('UPDATE Donation SET status=? WHERE donation_id=?',[status,id]);
+  },
+  deleteDonation(id) { dbRun('DELETE FROM Donation WHERE donation_id=?',[id]); },
+
+  // INVENTORY
+  getInventory() {
+    return dbQuery(`SELECT bi.*, bt.blood_group||bt.rh_factor AS blood_type
+      FROM Blood_Inventory bi JOIN Blood_Type bt ON bi.blood_type_id=bt.blood_type_id
+      ORDER BY (bi.units_available-bi.units_reserved) ASC`);
+  },
+  updateInventory(id, avail, res) {
+    dbRun('UPDATE Blood_Inventory SET units_available=?,units_reserved=? WHERE inventory_id=?',[avail,res,id]);
+  },
+
+  // HOSPITALS
+  getHospitals() { return dbQuery('SELECT * FROM Hospital ORDER BY hospital_name'); },
+  addHospital(h) {
+    if (!h.hospital_name||!h.phone) throw new Error('Hospital name and phone required');
+    dbRun(`INSERT INTO Hospital (hospital_name,address,city,contact_person,phone,email,license_number)
+      VALUES (?,?,?,?,?,?,?)`,
+      [h.hospital_name,h.address||null,h.city||null,h.contact_person||null,h.phone,h.email||null,h.license_number||null]);
+    return lastId();
+  },
+  deleteHospital(id) {
+    const cnt = dbQuery('SELECT COUNT(*) c FROM Blood_Request WHERE hospital_id=?',[id])[0].c;
+    if(cnt>0) throw new Error('Hospital has blood requests on record');
+    dbRun('DELETE FROM Hospital WHERE hospital_id=?',[id]);
+  },
+
+  // PATIENTS
+  getPatients() {
+    return dbQuery(`SELECT p.*, h.hospital_name, bt.blood_group||bt.rh_factor AS blood_type
+      FROM Patient p
+      JOIN Hospital h ON p.hospital_id=h.hospital_id
+      JOIN Blood_Type bt ON p.blood_type_id=bt.blood_type_id
+      ORDER BY p.admitted_on DESC`);
+  },
+  addPatient(p) {
+    if (!p.hospital_id||!p.first_name||!p.last_name||!p.blood_type_id) throw new Error('Missing required fields');
+    dbRun(`INSERT INTO Patient (hospital_id,first_name,last_name,date_of_birth,gender,blood_type_id,admitted_on,diagnosis)
+      VALUES (?,?,?,?,?,?,?,?)`,
+      [p.hospital_id,p.first_name,p.last_name,p.date_of_birth||null,p.gender||null,p.blood_type_id,p.admitted_on||null,p.diagnosis||null]);
+    return lastId();
+  },
+
+  // BLOOD REQUESTS
+  getRequests() {
+    return dbQuery(`SELECT br.*, h.hospital_name, h.city,
+      bt.blood_group||bt.rh_factor AS blood_type,
+      p.first_name||' '||p.last_name AS patient_name
+      FROM Blood_Request br
+      JOIN Hospital h ON br.hospital_id=h.hospital_id
+      JOIN Blood_Type bt ON br.blood_type_id=bt.blood_type_id
+      LEFT JOIN Patient p ON br.patient_id=p.patient_id
+      ORDER BY CASE br.priority WHEN 'Critical' THEN 1 WHEN 'Urgent' THEN 2 WHEN 'Normal' THEN 3 ELSE 4 END,
+               br.request_date DESC`);
+  },
+  addRequest(r) {
+    if (!r.hospital_id||!r.blood_type_id||!r.units_requested||!r.request_date) throw new Error('Missing required fields');
+    dbRun(`INSERT INTO Blood_Request (hospital_id,patient_id,blood_type_id,units_requested,request_date,required_by,priority,status)
+      VALUES (?,?,?,?,?,?,?,'Pending')`,
+      [r.hospital_id,r.patient_id||null,r.blood_type_id,r.units_requested,r.request_date,r.required_by||null,r.priority||'Normal']);
+    return lastId();
+  },
+  updateRequestStatus(id, status, approved_by) {
+    dbRun('UPDATE Blood_Request SET status=?,approved_by=? WHERE request_id=?',[status,approved_by||null,id]);
+  },
+
+  // TRANSFERS
+  getTransfers() {
+    return dbQuery(`SELECT bt2.*, h.hospital_name,
+      d.first_name||' '||d.last_name AS donor_name,
+      bt.blood_group||bt.rh_factor AS blood_type
+      FROM Blood_Transfer bt2
+      JOIN Blood_Request br ON bt2.request_id=br.request_id
+      JOIN Hospital h ON br.hospital_id=h.hospital_id
+      JOIN Donation dn ON bt2.donation_id=dn.donation_id
+      JOIN Donor d ON dn.donor_id=d.donor_id
+      JOIN Blood_Type bt ON br.blood_type_id=bt.blood_type_id
+      ORDER BY bt2.transfer_date DESC`);
+  },
+
+  // REPORTS
+  supplyDemand() {
+    return dbQuery(`SELECT bt.blood_group||bt.rh_factor AS blood_type,
+      COALESCE(bi.units_available,0) AS supply,
+      COALESCE(bi.units_reserved,0) AS reserved,
+      COALESCE(bi.units_available-bi.units_reserved,0) AS net_stock,
+      COALESCE(SUM(br.units_requested),0) AS demand
+      FROM Blood_Type bt
+      LEFT JOIN Blood_Inventory bi ON bt.blood_type_id=bi.blood_type_id
+      LEFT JOIN Blood_Request br ON bt.blood_type_id=br.blood_type_id AND br.status IN ('Pending','Approved')
+      GROUP BY bt.blood_type_id ORDER BY net_stock ASC`);
+  },
+  donorStats() {
+    return dbQuery(`SELECT d.first_name||' '||d.last_name AS donor_name,
+      bt.blood_group||bt.rh_factor AS blood_type,
+      COUNT(dn.donation_id) AS total_donations,
+      ROUND(SUM(dn.units_donated),1) AS total_units,
+      MAX(dn.donation_date) AS last_donation
+      FROM Donor d
+      JOIN Blood_Type bt ON d.blood_type_id=bt.blood_type_id
+      LEFT JOIN Donation dn ON d.donor_id=dn.donor_id AND dn.status='Approved'
+      GROUP BY d.donor_id ORDER BY total_donations DESC`);
+  },
+};
+
+// ══════════════════════════════════════════════════════════════════════
+// FRONTEND — UI rendering and event handling
+// ══════════════════════════════════════════════════════════════════════
+
+let _BT = [], _H = [], _D = [], _invCache = [];
+
+// ── Toast ─────────────────────────────────────────────────────────────
+function toast(msg, type='ok') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `show ${type}`;
+  clearTimeout(t._t); t._t = setTimeout(()=> t.className='', 2800);
+}
+
+// ── Modal ─────────────────────────────────────────────────────────────
+function openModal(html) {
+  document.getElementById('modal').innerHTML = html;
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal() { document.getElementById('overlay').classList.remove('open'); }
+function overlayClick(e) { if(e.target===document.getElementById('overlay')) closeModal(); }
+
+// ── Nav ───────────────────────────────────────────────────────────────
+const PAGES = {
+  dashboard, donors, donations, inventory, hospitals, patients, requests, transfers, reports
+};
+function go(page) {
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  const nb = document.getElementById('nb-'+page);
+  if(nb) nb.classList.add('active');
+  PAGES[page] && PAGES[page]();
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────
+function setPage(title, sub, actions='') {
+  document.getElementById('pg-title').textContent = title;
+  document.getElementById('pg-sub').textContent = sub;
+  document.getElementById('topbar-actions').innerHTML = actions;
+}
+function loading() { return `<div class="loading-state"><div class="spinner"></div> Loading data...</div>`; }
+function btBadge(t) { return t ? `<span class="bt">${t}</span>` : '—'; }
+function statusBadge(s) {
+  const m={Fulfilled:'bg-green',Approved:'bg-blue',Pending:'bg-amber',Collected:'bg-gray',Tested:'bg-blue',Rejected:'bg-red',Cancelled:'bg-red',Used:'bg-green'};
+  return `<span class="badge ${m[s]||'bg-gray'}">${s}</span>`;
+}
+function eligBadge(e) { return e ? '<span class="badge bg-green">Eligible</span>' : '<span class="badge bg-red">Ineligible</span>'; }
+function priClass(p) { return {Critical:'pc',Urgent:'pu',Normal:'pn',Low:'pl'}[p]||'pl'; }
+function today() { return new Date().toISOString().slice(0,10); }
+function sel(id) { return document.getElementById(id); }
+function val(id) { const e=sel(id); return e ? e.value.trim() : ''; }
+function tryAction(fn, successMsg) {
+  try { fn(); toast(successMsg); return true; }
+  catch(e) { toast(e.message,'err'); return false; }
+}
+function updateCounts() {
+  const s = API.stats();
+  ['donors','hospitals','patients','requests'].forEach(k => {
+    const el = document.getElementById('nc-'+k);
+    if(el) el.textContent = s[k];
+  });
+  sel('nc-donations').textContent = s.donations;
+  sel('db-info').textContent = `9 tables · ${s.donors} donors · ${s.inventory} units`;
+}
+function btOpts(selected) {
+  return _BT.map(b=>`<option value="${b.blood_type_id}" ${b.blood_type_id==selected?'selected':''}>${b.label}</option>`).join('');
+}
+function hOpts(selected) {
+  return _H.map(h=>`<option value="${h.hospital_id}" ${h.hospital_id==selected?'selected':''}>${h.hospital_name}</option>`).join('');
+}
+function dOpts(selected) {
+  return _D.map(d=>`<option value="${d.donor_id}" ${d.donor_id==selected?'selected':''}>${d.first_name} ${d.last_name}</option>`).join('');
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: DASHBOARD
+// ══════════════════════════════════════════════════════════════════════
+function dashboard() {
+  setPage('Dashboard','Blood Bank Management System overview');
+  const s  = API.stats();
+  const inv = API.getInventory();
+  const invRows = inv.map(i => {
+    const net = i.units_available - i.units_reserved;
+    const pct = Math.min(100, Math.round(i.units_available/50*100));
+    const col = net < 5 ? '#C0392B' : net < 15 ? '#8B5E00' : '#1A6B3A';
+    return `<tr>
+      <td>${btBadge(i.blood_type)}</td>
+      <td><strong>${i.units_available}</strong></td>
+      <td>${i.units_reserved}</td>
+      <td style="font-weight:700;color:${col}">${net}</td>
+      <td><div class="inv-bar"><div class="inv-fill" style="width:${pct}%;background:${col}"></div></div></td>
+      <td style="font-size:12px;color:var(--muted)">${i.expiry_date}</td>
+      <td style="font-size:12px;color:var(--muted)">${i.storage_location||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('content').innerHTML = `
+    <div class="stats">
+      <div class="stat s-red">  <div class="stat-label">Total Donors</div>    <div class="stat-val">${s.donors}</div>    <div class="stat-sub">Registered</div></div>
+      <div class="stat s-green"><div class="stat-label">Approved Donations</div><div class="stat-val">${s.donations}</div><div class="stat-sub">Lifetime</div></div>
+      <div class="stat s-blue"> <div class="stat-label">Hospitals</div>        <div class="stat-val">${s.hospitals}</div>  <div class="stat-sub">Registered</div></div>
+      <div class="stat s-amber"><div class="stat-label">Pending Requests</div> <div class="stat-val">${s.pending}</div>   <div class="stat-sub">Awaiting approval</div></div>
+      <div class="stat s-red">  <div class="stat-label">Critical Requests</div><div class="stat-val">${s.critical}</div>  <div class="stat-sub">Urgent attention</div></div>
+      <div class="stat s-green"><div class="stat-label">Total Stock (units)</div><div class="stat-val">${s.inventory}</div><div class="stat-sub">Available now</div></div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Blood Inventory at a Glance</h3><span style="font-size:11px;color:var(--muted);font-family:var(--mono)">SELECT * FROM Blood_Inventory JOIN Blood_Type</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Blood Type</th><th>Available</th><th>Reserved</th><th>Net Stock</th><th>Level</th><th>Expiry</th><th>Location</th></tr></thead>
+        <tbody>${invRows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: DONORS
+// ══════════════════════════════════════════════════════════════════════
+function donors() {
+  _BT = API.bloodTypes();
+  const data = API.getDonors();
+  _D = data;
+  setPage('Donors','Manage blood donor registry',
+    `<button class="btn btn-primary" onclick="openAddDonor()">+ Register Donor</button>`);
+
+  const rows = data.map(d => `<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${d.donor_id}</span></td>
+    <td><strong>${d.first_name} ${d.last_name}</strong></td>
+    <td>${btBadge(d.blood_type)}</td>
+    <td>${d.gender==='M'?'♂ Male':d.gender==='F'?'♀ Female':'Other'}</td>
+    <td style="font-family:var(--mono);font-size:12px">${d.phone}</td>
+    <td>${eligBadge(d.is_eligible)}</td>
+    <td style="font-size:12px;color:var(--muted)">${d.registration_date||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="openEditDonor(${d.donor_id})">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="delDonor(${d.donor_id})">Delete</button>
+    </td>
+  </tr>`).join('') || `<tr><td colspan="8"><div class="empty"><div class="empty-icon">♥</div>No donors yet</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head">
+        <h3>All Donors <span class="api-tag">GET /donors</span></h3>
+        <input class="search-input" placeholder="Search name or phone…" oninput="filterDonors(this.value,${JSON.stringify(data).replace(/"/g,"'")})">
+      </div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Name</th><th>Blood Type</th><th>Gender</th><th>Phone</th><th>Eligibility</th><th>Registered</th><th>Actions</th></tr></thead>
+        <tbody id="donors-body">${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function filterDonors(q, data) {
+  if (!q) { donors(); return; }
+  const f = data.filter(d=>`${d.first_name} ${d.last_name} ${d.phone}`.toLowerCase().includes(q.toLowerCase()));
+  document.getElementById('donors-body').innerHTML = f.map(d=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${d.donor_id}</span></td>
+    <td><strong>${d.first_name} ${d.last_name}</strong></td>
+    <td>${btBadge(d.blood_type)}</td>
+    <td>${d.gender==='M'?'♂ Male':'♀ Female'}</td>
+    <td style="font-family:var(--mono);font-size:12px">${d.phone}</td>
+    <td>${eligBadge(d.is_eligible)}</td>
+    <td style="font-size:12px;color:var(--muted)">${d.registration_date||'—'}</td>
+    <td style="white-space:nowrap">
+      <button class="btn btn-ghost btn-sm" onclick="openEditDonor(${d.donor_id})">Edit</button>
+      <button class="btn btn-danger btn-sm" onclick="delDonor(${d.donor_id})">Delete</button>
+    </td>
+  </tr>`).join('') || '<tr><td colspan="8"><div class="empty">No results</div></td></tr>';
+}
+
+function openAddDonor() {
+  openModal(`
+    <div class="modal-head"><h3>Register New Donor</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg"><label>First Name *</label><input id="fn" placeholder="First name"></div>
+      <div class="fg"><label>Last Name *</label><input id="ln" placeholder="Last name"></div>
+      <div class="fg"><label>Date of Birth *</label><input id="dob" type="date"></div>
+      <div class="fg"><label>Gender *</label><select id="gen"><option value="M">Male</option><option value="F">Female</option><option value="O">Other</option></select></div>
+      <div class="fg"><label>Phone *</label><input id="ph" placeholder="10-digit number"></div>
+      <div class="fg"><label>Email</label><input id="em" type="email" placeholder="email@example.com"></div>
+      <div class="fg full"><label>Address</label><input id="addr" placeholder="City / Address"></div>
+      <div class="fg"><label>Blood Type *</label><select id="bt">${btOpts()}</select></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitAddDonor()">Register Donor</button>
+    </div>`);
+}
+
+function submitAddDonor() {
+  const ok = tryAction(() => {
+    API.addDonor({ first_name:val('fn'), last_name:val('ln'), date_of_birth:val('dob'),
+      gender:val('gen'), phone:val('ph'), email:val('em'), address:val('addr'), blood_type_id:+val('bt') });
+  }, 'Donor registered successfully!');
+  if(ok) { closeModal(); donors(); updateCounts(); }
+}
+
+function openEditDonor(id) {
+  const d = API.getDonor(id);
+  if (!d) return toast('Donor not found','err');
+  openModal(`
+    <div class="modal-head"><h3>Edit Donor #${id}</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg"><label>First Name</label><input id="fn" value="${d.first_name}"></div>
+      <div class="fg"><label>Last Name</label><input id="ln" value="${d.last_name}"></div>
+      <div class="fg"><label>Phone</label><input id="ph" value="${d.phone}"></div>
+      <div class="fg"><label>Email</label><input id="em" value="${d.email||''}"></div>
+      <div class="fg full"><label>Address</label><input id="addr" value="${d.address||''}"></div>
+      <div class="fg"><label>Blood Type</label><select id="bt">${btOpts(d.blood_type_id)}</select></div>
+      <div class="fg"><label>Status</label><select id="act"><option value="1" ${d.is_active?'selected':''}>Active</option><option value="0" ${!d.is_active?'selected':''}>Inactive</option></select></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitEditDonor(${id})">Save Changes</button>
+    </div>`);
+}
+
+function submitEditDonor(id) {
+  const ok = tryAction(() => {
+    API.updateDonor(id, { first_name:val('fn'), last_name:val('ln'), phone:val('ph'),
+      email:val('em'), address:val('addr'), blood_type_id:+val('bt'), is_active:+val('act') });
+  }, 'Donor updated!');
+  if(ok) { closeModal(); donors(); }
+}
+
+function delDonor(id) {
+  if (!confirm('Delete this donor? This cannot be undone.')) return;
+  const ok = tryAction(() => API.deleteDonor(id), 'Donor deleted');
+  if(ok) { donors(); updateCounts(); }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: DONATIONS
+// ══════════════════════════════════════════════════════════════════════
+function donations() {
+  _BT = API.bloodTypes(); _D = API.getDonors();
+  const data = API.getDonations();
+  setPage('Donations','Blood donation records',
+    `<button class="btn btn-primary" onclick="openAddDonation()">+ Record Donation</button>`);
+
+  const rows = data.map(d=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${d.donation_id}</span></td>
+    <td><strong>${d.donor_name}</strong></td>
+    <td>${btBadge(d.blood_type)}</td>
+    <td>${d.donation_date}</td>
+    <td style="font-weight:700;font-family:var(--mono)">${d.units_donated}</td>
+    <td style="font-size:12px;color:var(--muted)">${d.donation_center||'—'}</td>
+    <td>${statusBadge(d.status)}</td>
+    <td style="white-space:nowrap">
+      <select class="btn btn-ghost btn-sm" onchange="setDonationStatus(${d.donation_id},this.value)" style="cursor:pointer">
+        ${['Collected','Tested','Approved','Rejected','Used'].map(s=>`<option ${s===d.status?'selected':''}>${s}</option>`).join('')}
+      </select>
+      <button class="btn btn-danger btn-sm" onclick="delDonation(${d.donation_id},${JSON.stringify(d.status)})">Del</button>
+    </td>
+  </tr>`).join('') || `<tr><td colspan="8"><div class="empty"><div class="empty-icon">⊕</div>No donations recorded</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>All Donations <span class="api-tag">GET /donations</span></h3></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Donor</th><th>Blood Type</th><th>Date</th><th>Units</th><th>Center</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function openAddDonation() {
+  openModal(`
+    <div class="modal-head"><h3>Record Donation</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg full"><label>Donor *</label><select id="dn-d">${dOpts()}</select></div>
+      <div class="fg"><label>Blood Type *</label><select id="dn-bt">${btOpts()}</select></div>
+      <div class="fg"><label>Donation Date *</label><input id="dn-date" type="date" value="${today()}"></div>
+      <div class="fg"><label>Units Donated</label><input id="dn-units" type="number" value="1.0" step="0.5" min="0.5"></div>
+      <div class="fg"><label>Donation Center</label><input id="dn-center" placeholder="e.g. City Blood Bank"></div>
+      <div class="fg"><label>Nurse Name</label><input id="dn-nurse" placeholder="Nurse name"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitDonation()">Record</button>
+    </div>`);
+}
+
+function submitDonation() {
+  const ok = tryAction(() => {
+    API.addDonation({ donor_id:+val('dn-d'), blood_type_id:+val('dn-bt'),
+      donation_date:val('dn-date'), units_donated:+val('dn-units'),
+      donation_center:val('dn-center'), nurse_name:val('dn-nurse') });
+  }, 'Donation recorded!');
+  if(ok) { closeModal(); donations(); updateCounts(); }
+}
+
+function setDonationStatus(id, status) {
+  tryAction(() => API.updateDonationStatus(id, status), `Status → ${status}`);
+}
+
+function delDonation(id, status) {
+  if (!confirm('Delete this donation record?')) return;
+  const ok = tryAction(() => API.deleteDonation(id), 'Donation deleted');
+  if(ok) donations();
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: INVENTORY
+// ══════════════════════════════════════════════════════════════════════
+function inventory() {
+  setPage('Inventory','Blood stock levels — edit inline',`<span style="font-size:12px;color:var(--muted);font-family:var(--mono)">UPDATE Blood_Inventory SET units_available=?</span>`);
+  _invCache = API.getInventory();
+  const rows = _invCache.map(i => {
+    const net = i.units_available - i.units_reserved;
+    const pct = Math.min(100, Math.round(i.units_available/50*100));
+    const col = net < 5 ? '#C0392B' : net < 15 ? '#8B5E00' : '#1A6B3A';
+    return `<tr>
+      <td>${btBadge(i.blood_type)}</td>
+      <td><input class="btn btn-ghost btn-sm inline-num" type="number" id="av-${i.inventory_id}" value="${i.units_available}" min="0" onchange="saveInv(${i.inventory_id})"></td>
+      <td><input class="btn btn-ghost btn-sm inline-num" type="number" id="rs-${i.inventory_id}" value="${i.units_reserved}"  min="0" onchange="saveInv(${i.inventory_id})"></td>
+      <td style="font-weight:700;color:${col}">${net}</td>
+      <td><div class="inv-bar"><div class="inv-fill" style="width:${pct}%;background:${col}"></div></div></td>
+      <td style="font-size:12px;color:var(--muted)">${i.expiry_date}</td>
+      <td style="font-size:12px;color:var(--muted)">${i.storage_location||'—'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Blood Inventory <span class="api-tag">GET /inventory</span></h3>
+        <span style="font-size:12px;color:var(--muted)">Click any number to edit inline</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Blood Type</th><th>Available</th><th>Reserved</th><th>Net Stock</th><th>Level</th><th>Expiry</th><th>Location</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function saveInv(id) {
+  const avail = +sel(`av-${id}`).value;
+  const res   = +sel(`rs-${id}`).value;
+  tryAction(() => API.updateInventory(id, avail, res), 'Inventory updated');
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: HOSPITALS
+// ══════════════════════════════════════════════════════════════════════
+function hospitals() {
+  _H = API.getHospitals();
+  setPage('Hospitals','Registered hospitals',
+    `<button class="btn btn-primary" onclick="openAddHospital()">+ Add Hospital</button>`);
+  const rows = _H.map(h=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${h.hospital_id}</span></td>
+    <td><strong>${h.hospital_name}</strong></td>
+    <td>${h.city||'—'}</td>
+    <td>${h.contact_person||'—'}</td>
+    <td style="font-family:var(--mono);font-size:12px">${h.phone}</td>
+    <td style="font-size:12px;color:var(--muted)">${h.email||'—'}</td>
+    <td><span class="badge bg-blue">${h.license_number||'—'}</span></td>
+    <td><button class="btn btn-danger btn-sm" onclick="delHospital(${h.hospital_id})">Delete</button></td>
+  </tr>`).join('') || `<tr><td colspan="8"><div class="empty"><div class="empty-icon">✚</div>No hospitals yet</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Hospitals <span class="api-tag">GET /hospitals</span></h3></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Hospital Name</th><th>City</th><th>Contact</th><th>Phone</th><th>Email</th><th>License</th><th>Action</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function openAddHospital() {
+  openModal(`
+    <div class="modal-head"><h3>Add Hospital</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg full"><label>Hospital Name *</label><input id="h-name" placeholder="Full hospital name"></div>
+      <div class="fg"><label>City</label><input id="h-city" placeholder="City"></div>
+      <div class="fg"><label>Phone *</label><input id="h-phone" placeholder="Phone number"></div>
+      <div class="fg full"><label>Address</label><input id="h-addr" placeholder="Address"></div>
+      <div class="fg"><label>Contact Person</label><input id="h-contact" placeholder="Dr. Name"></div>
+      <div class="fg"><label>Email</label><input id="h-email" type="email"></div>
+      <div class="fg"><label>License Number</label><input id="h-lic" placeholder="XX-H-000"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitHospital()">Add Hospital</button>
+    </div>`);
+}
+
+function submitHospital() {
+  const ok = tryAction(() => API.addHospital({ hospital_name:val('h-name'), city:val('h-city'),
+    phone:val('h-phone'), address:val('h-addr'), contact_person:val('h-contact'),
+    email:val('h-email'), license_number:val('h-lic') }), 'Hospital added!');
+  if(ok) { closeModal(); hospitals(); updateCounts(); }
+}
+
+function delHospital(id) {
+  if (!confirm('Delete this hospital?')) return;
+  const ok = tryAction(() => API.deleteHospital(id), 'Hospital deleted');
+  if(ok) { hospitals(); updateCounts(); }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: PATIENTS
+// ══════════════════════════════════════════════════════════════════════
+function patients() {
+  _BT = API.bloodTypes(); _H = API.getHospitals();
+  const data = API.getPatients();
+  setPage('Patients','Patient records',
+    `<button class="btn btn-primary" onclick="openAddPatient()">+ Add Patient</button>`);
+  const rows = data.map(p=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${p.patient_id}</span></td>
+    <td><strong>${p.first_name} ${p.last_name}</strong></td>
+    <td>${p.hospital_name}</td>
+    <td>${btBadge(p.blood_type)}</td>
+    <td>${p.gender==='M'?'♂ Male':p.gender==='F'?'♀ Female':'—'}</td>
+    <td style="font-size:12px;color:var(--muted)">${p.admitted_on||'—'}</td>
+    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;color:var(--subtext)">${p.diagnosis||'—'}</td>
+  </tr>`).join('') || `<tr><td colspan="7"><div class="empty"><div class="empty-icon">⊞</div>No patients yet</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Patients <span class="api-tag">GET /patients</span></h3></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Name</th><th>Hospital</th><th>Blood Type</th><th>Gender</th><th>Admitted</th><th>Diagnosis</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function openAddPatient() {
+  openModal(`
+    <div class="modal-head"><h3>Add Patient</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg"><label>First Name *</label><input id="p-fn" placeholder="First name"></div>
+      <div class="fg"><label>Last Name *</label><input id="p-ln" placeholder="Last name"></div>
+      <div class="fg full"><label>Hospital *</label><select id="p-h">${hOpts()}</select></div>
+      <div class="fg"><label>Blood Type *</label><select id="p-bt">${btOpts()}</select></div>
+      <div class="fg"><label>Gender</label><select id="p-gen"><option value="M">Male</option><option value="F">Female</option></select></div>
+      <div class="fg"><label>Date of Birth</label><input id="p-dob" type="date"></div>
+      <div class="fg"><label>Admitted On</label><input id="p-adm" type="date" value="${today()}"></div>
+      <div class="fg full"><label>Diagnosis</label><input id="p-diag" placeholder="Reason for admission"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitPatient()">Add Patient</button>
+    </div>`);
+}
+
+function submitPatient() {
+  const ok = tryAction(() => API.addPatient({ hospital_id:+val('p-h'), first_name:val('p-fn'),
+    last_name:val('p-ln'), date_of_birth:val('p-dob'), gender:val('p-gen'),
+    blood_type_id:+val('p-bt'), admitted_on:val('p-adm'), diagnosis:val('p-diag') }), 'Patient added!');
+  if(ok) { closeModal(); patients(); updateCounts(); }
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: BLOOD REQUESTS
+// ══════════════════════════════════════════════════════════════════════
+function requests() {
+  _BT = API.bloodTypes(); _H = API.getHospitals();
+  const data = API.getRequests();
+  setPage('Blood Requests','Hospital blood requests — sorted by priority',
+    `<button class="btn btn-primary" onclick="openAddRequest()">+ New Request</button>`);
+  const rows = data.map(r=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${r.request_id}</span></td>
+    <td><strong>${r.hospital_name}</strong><br><span style="font-size:11px;color:var(--muted)">${r.city||''}</span></td>
+    <td>${r.patient_name||'<span style="color:var(--muted);font-size:12px">Stock</span>'}</td>
+    <td>${btBadge(r.blood_type)}</td>
+    <td style="font-weight:700;font-family:var(--mono)">${r.units_requested}</td>
+    <td><span class="${priClass(r.priority)}">${r.priority}</span></td>
+    <td>${statusBadge(r.status)}</td>
+    <td style="font-size:12px;color:var(--muted)">${r.required_by||'—'}</td>
+    <td style="white-space:nowrap">
+      <select class="btn btn-ghost btn-sm" onchange="setReqStatus(${r.request_id},this.value)" style="cursor:pointer">
+        ${['Pending','Approved','Fulfilled','Cancelled'].map(s=>`<option ${s===r.status?'selected':''}>${s}</option>`).join('')}
+      </select>
+    </td>
+  </tr>`).join('') || `<tr><td colspan="9"><div class="empty"><div class="empty-icon">◎</div>No requests yet</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Blood Requests <span class="api-tag">GET /requests</span></h3>
+        <span style="font-size:11px;color:var(--muted)">Sorted by priority: Critical → Urgent → Normal → Low</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Hospital</th><th>Patient</th><th>Blood Type</th><th>Units</th><th>Priority</th><th>Status</th><th>Required By</th><th>Update</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+function openAddRequest() {
+  openModal(`
+    <div class="modal-head"><h3>New Blood Request</h3><button class="modal-close" onclick="closeModal()">✕</button></div>
+    <div class="fgrid">
+      <div class="fg full"><label>Hospital *</label><select id="rq-h">${hOpts()}</select></div>
+      <div class="fg"><label>Blood Type *</label><select id="rq-bt">${btOpts()}</select></div>
+      <div class="fg"><label>Units Needed *</label><input id="rq-units" type="number" value="1" min="0.5" step="0.5"></div>
+      <div class="fg"><label>Request Date *</label><input id="rq-date" type="date" value="${today()}"></div>
+      <div class="fg"><label>Required By</label><input id="rq-req" type="date"></div>
+      <div class="fg"><label>Priority</label>
+        <select id="rq-pri"><option>Low</option><option selected>Normal</option><option>Urgent</option><option>Critical</option></select>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-primary" onclick="submitRequest()">Submit Request</button>
+    </div>`);
+}
+
+function submitRequest() {
+  const ok = tryAction(() => API.addRequest({ hospital_id:+val('rq-h'), blood_type_id:+val('rq-bt'),
+    units_requested:+val('rq-units'), request_date:val('rq-date'),
+    required_by:val('rq-req'), priority:val('rq-pri') }), 'Request submitted!');
+  if(ok) { closeModal(); requests(); updateCounts(); }
+}
+
+function setReqStatus(id, status) {
+  tryAction(() => API.updateRequestStatus(id, status), `Request → ${status}`);
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: TRANSFERS
+// ══════════════════════════════════════════════════════════════════════
+function transfers() {
+  setPage('Blood Transfers','Many-to-many: Donation ↔ Blood_Request via Blood_Transfer');
+  const data = API.getTransfers();
+  const rows = data.map(t=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">#${t.transfer_id}</span></td>
+    <td><strong>${t.hospital_name}</strong></td>
+    <td>${t.donor_name}</td>
+    <td>${btBadge(t.blood_type)}</td>
+    <td style="font-weight:700;font-family:var(--mono)">${t.units_transferred}</td>
+    <td style="font-size:12px">${t.transfer_date}</td>
+    <td style="font-size:12px;color:var(--muted)">${t.transferred_by||'—'}</td>
+    <td><span class="badge bg-blue" style="font-family:var(--mono)">Req #${t.request_id}</span> <span class="badge bg-gray" style="font-family:var(--mono)">Don #${t.donation_id}</span></td>
+  </tr>`).join('') || `<tr><td colspan="8"><div class="empty"><div class="empty-icon">⇄</div>No transfers recorded</div></td></tr>`;
+
+  document.getElementById('content').innerHTML = `
+    <div class="card">
+      <div class="card-head"><h3>Transfer History <span class="api-tag">GET /transfers</span></h3>
+        <span style="font-size:11px;color:var(--muted)">Junction table resolving Many-to-Many relationship</span></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>ID</th><th>Hospital</th><th>Donor</th><th>Blood Type</th><th>Units</th><th>Date</th><th>Transferred By</th><th>References</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table></div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// PAGE: REPORTS
+// ══════════════════════════════════════════════════════════════════════
+function reports() {
+  setPage('Reports','Analytics & insights');
+  const sd = API.supplyDemand();
+  const ds = API.donorStats();
+
+  const sdRows = sd.map(r => {
+    const surplus = r.net_stock - r.demand;
+    const [icon, col] = surplus > 10 ? ['✅','var(--green)'] : surplus > 0 ? ['⚠️','var(--amber)'] : ['❌','var(--crimson)'];
+    return `<tr>
+      <td>${btBadge(r.blood_type)}</td>
+      <td style="font-family:var(--mono)">${r.supply}</td>
+      <td style="font-family:var(--mono)">${r.reserved}</td>
+      <td style="font-weight:700;font-family:var(--mono)">${r.net_stock}</td>
+      <td style="color:var(--crimson);font-family:var(--mono)">${r.demand}</td>
+      <td style="font-weight:700;color:${col}">${icon} ${surplus}</td>
+    </tr>`;
+  }).join('');
+
+  const dsRows = ds.map((d,i)=>`<tr>
+    <td><span style="font-family:var(--mono);color:var(--muted)">${i+1}</span></td>
+    <td><strong>${d.donor_name}</strong></td>
+    <td>${btBadge(d.blood_type)}</td>
+    <td style="font-weight:700;color:var(--crimson);font-family:var(--mono)">${d.total_donations}</td>
+    <td style="font-family:var(--mono)">${d.total_units||0}</td>
+    <td style="font-size:12px;color:var(--muted)">${d.last_donation||'—'}</td>
+  </tr>`).join('');
+
+  document.getElementById('content').innerHTML = `
+    <div class="report-grid">
+      <div class="card">
+        <div class="card-head"><h3>Supply vs Demand</h3><span class="api-tag">supplyDemand()</span></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>Blood</th><th>Supply</th><th>Reserved</th><th>Net</th><th>Demand</th><th>Surplus/Deficit</th></tr></thead>
+          <tbody>${sdRows}</tbody>
+        </table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Top Donors</h3><span class="api-tag">donorStats()</span></div>
+        <div class="tbl-wrap"><table>
+          <thead><tr><th>#</th><th>Donor</th><th>Blood Type</th><th>Donations</th><th>Units</th><th>Last Donation</th></tr></thead>
+          <tbody>${dsRows}</tbody>
+        </table></div>
+      </div>
+    </div>`;
+}
+
+// ══════════════════════════════════════════════════════════════════════
+// BOOT — initialise sql.js, seed DB, launch app
+// ══════════════════════════════════════════════════════════════════════
+async function boot() {
+  const fill   = document.getElementById('boot-fill');
+  const status = document.getElementById('boot-status');
+
+  function progress(pct, msg) {
+    fill.style.width = pct + '%';
+    status.textContent = msg;
+  }
+
+  try {
+    progress(10, 'Loading SQL engine (sql.js + WebAssembly)…');
+    const SQL = await initSqlJs({
+      locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.2/${f}`
+    });
+
+    progress(40, 'Creating database instance…');
+    DB = new SQL.Database();
+
+    progress(55, 'Building schema (9 tables)…');
+    SCHEMA.split(';').map(s=>s.trim()).filter(Boolean).forEach(s => {
+      try { DB.run(s+';'); } catch(e) {}
+    });
+
+    progress(72, 'Seeding sample data…');
+    SEED.split(';').map(s=>s.trim()).filter(Boolean).forEach(s => {
+      try { DB.run(s+';'); } catch(e) {}
+    });
+
+    progress(90, 'Initialising frontend…');
+    _BT = API.bloodTypes();
+    _H  = API.getHospitals();
+    _D  = API.getDonors();
+
+    progress(100, 'Ready!');
+    await new Promise(r => setTimeout(r, 400));
+
+    document.getElementById('boot').classList.add('done');
+    document.getElementById('app').style.display = 'grid';
+    setTimeout(() => document.getElementById('boot').style.display = 'none', 700);
+
+    updateCounts();
+    dashboard();
+
+  } catch(e) {
+    status.style.color = '#ff6b6b';
+    status.textContent = '❌ Failed: ' + e.message;
+  }
+}
+
+boot();
+</script>
+</body>
+</html>
